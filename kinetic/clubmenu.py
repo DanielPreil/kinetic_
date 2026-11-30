@@ -25,9 +25,19 @@ from kinetic.invitations import (
     listPendingRequests,
     reviewRequest,
 )
-from kinetic.medical import classifyDaysLeft, getOwnMedicalStatus, listClubMedical, setMedicalExpiry
+from kinetic.medical import (
+    classifyDaysLeft,
+    getOwnMedicalStatus,
+    listClubMedical,
+    setMedicalExpiry,
+)
 from kinetic.models import hasPermission, roleLabels, trainingTypeLabels
-from kinetic.trainings import createTraining, deleteTraining, listRecentTrainings, listUpcomingTrainings
+from kinetic.trainings import (
+    createTraining,
+    deleteTraining,
+    listRecentTrainings,
+    listUpcomingTrainings,
+)
 from kinetic.validation import AppError
 
 
@@ -116,55 +126,35 @@ def handleDeleteTraining(connection, membership):
     printUpcomingTrainings(connection, membership)
 
 
-def describePresence(row):
-    if not row["is_recorded"]:
-        return "[ ] nincs rögzítve", "gray"
-    if row["is_present"]:
-        return "[x] jelen", "green"
-    return "[ ] hiányzik", "red"
-
-
 def printAttendanceSheet(training, sheetRows):
     print(describeTraining(training))
     tableRows = []
     rowColors = []
     for number, row in enumerate(sheetRows, start=1):
-        presenceText, color = describePresence(row)
+        if not row["is_recorded"]:
+            presenceText, color = "[ ] nincs rögzítve", "gray"
+        elif row["is_present"]:
+            presenceText, color = "[x] jelen", "green"
+        else:
+            presenceText, color = "[ ] hiányzik", "red"
         tableRows.append([number, row["name"], presenceText])
         rowColors.append(color)
     printTable(["#", "Név", "Jelenlét"], tableRows, rowColors)
 
 
-def parseRowNumber(text, rowCount):
-    cleanText = text.strip()
-    if not cleanText.isdecimal() or not 1 <= int(cleanText) <= rowCount:
-        raise AppError(f"Érvénytelen sorszám: {cleanText}")
-    return int(cleanText)
-
-
-def parseRowNumbers(text, rowCount):
+def toggleFromAnswer(connection, membership, training, sheetRows, answer):
     rowNumbers = []
-    for part in text.split(","):
-        rowNumber = parseRowNumber(part, rowCount)
-        if rowNumber not in rowNumbers:
-            rowNumbers.append(rowNumber)
-    return rowNumbers
-
-
-def togglePresences(connection, membership, training, sheetRows, rowNumbers):
+    for part in answer.split(","):
+        cleanText = part.strip()
+        if not cleanText.isdecimal() or not 1 <= int(cleanText) <= len(sheetRows):
+            printError(f"Érvénytelen sorszám: {cleanText}")
+            return
+        if int(cleanText) not in rowNumbers:
+            rowNumbers.append(int(cleanText))
     for rowNumber in rowNumbers:
         row = sheetRows[rowNumber - 1]
         newPresence = not row["is_present"]
         setPresence(connection, membership, training.id, row["membership_id"], newPresence)
-
-
-def applyToggleAnswer(connection, membership, training, sheetRows, answer):
-    try:
-        rowNumbers = parseRowNumbers(answer, len(sheetRows))
-    except AppError as error:
-        printError(str(error))
-        return
-    togglePresences(connection, membership, training, sheetRows, rowNumbers)
 
 
 def editAttendanceSheet(connection, membership, training):
@@ -174,26 +164,7 @@ def editAttendanceSheet(connection, membership, training):
         answer = askText("Sorszámok a jelenlét átváltásához (pl. 1,3), 0 = kész: ")
         if answer == "0":
             return sheetRows
-        applyToggleAnswer(connection, membership, training, sheetRows, answer)
-
-
-def saveUnrecordedIfConfirmed(connection, membership, training, sheetRows):
-    hasUnrecorded = any(not row["is_recorded"] for row in sheetRows)
-    if not hasUnrecorded:
-        return
-    if not askYesNo("A nem rögzítetteket hiányzóként mentsem? (i/n)"):
-        return
-    savedCount = markUnrecordedAbsent(connection, membership, training.id)
-    printSuccess(f"{savedCount} fő hiányzóként rögzítve.")
-
-
-def printPresentCount(connection, membership, training):
-    sheetRows = getAttendanceSheet(connection, membership, training.id)
-    presentCount = 0
-    for row in sheetRows:
-        if row["is_present"]:
-            presentCount += 1
-    print(f"Jelen: {presentCount} / {len(sheetRows)} fő")
+        toggleFromAnswer(connection, membership, training, sheetRows, answer)
 
 
 def handleAttendance(connection, membership):
@@ -203,30 +174,27 @@ def handleAttendance(connection, membership):
     if training is None:
         return
     sheetRows = editAttendanceSheet(connection, membership, training)
-    saveUnrecordedIfConfirmed(connection, membership, training, sheetRows)
-    printPresentCount(connection, membership, training)
-
-
-def formatPercent(percent):
-    if percent is None:
-        return "–"
-    return f"{percent:.1f}"
+    hasUnrecorded = any(not row["is_recorded"] for row in sheetRows)
+    if hasUnrecorded and askYesNo("A nem rögzítetteket hiányzóként mentsem? (i/n)"):
+        savedCount = markUnrecordedAbsent(connection, membership, training.id)
+        printSuccess(f"{savedCount} fő hiányzóként rögzítve.")
+    sheetRows = getAttendanceSheet(connection, membership, training.id)
+    presentCount = 0
+    for row in sheetRows:
+        if row["is_present"]:
+            presentCount += 1
+    print(f"Jelen: {presentCount} / {len(sheetRows)} fő")
 
 
 def handleClubStats(connection, membership):
     printHeader("Jelenléti statisztika")
     tableRows = []
     for row in getClubAttendanceStats(connection, membership):
-        percentText = formatPercent(row["present_percent"])
+        percentText = "–"
+        if row["present_percent"] is not None:
+            percentText = f"{row['present_percent']:.1f}"
         tableRows.append([row["name"], row["recorded_count"], row["present_count"], percentText])
     printTable(["Név", "Rögzített", "Jelen", "Arány (%)"], tableRows)
-
-
-def printMedicalLegend():
-    redPart = colorText("piros: lejárt / 14 napon belül", "red")
-    yellowPart = colorText("sárga: 30 napon belül", "yellow")
-    greenPart = colorText("zöld: rendben", "green")
-    print(f"{redPart}, {yellowPart}, {greenPart}")
 
 
 def printMedicalList(connection, membership):
@@ -238,7 +206,10 @@ def printMedicalList(connection, membership):
         tableRows.append([row["name"], expiryText, label])
         rowColors.append(color)
     printTable(["Név", "Lejárat", "Állapot"], tableRows, rowColors)
-    printMedicalLegend()
+    redPart = colorText("piros: lejárt / 14 napon belül", "red")
+    yellowPart = colorText("sárga: 30 napon belül", "yellow")
+    greenPart = colorText("zöld: rendben", "green")
+    print(f"{redPart}, {yellowPart}, {greenPart}")
 
 
 def handleMedical(connection, membership):
@@ -255,29 +226,22 @@ def handleMedical(connection, membership):
     printMedicalList(connection, membership)
 
 
-def parseValidDays(text):
-    if text == "":
-        return inviteDefaultValidDays
-    if not text.isdecimal():
-        raise AppError("Az érvényesség 1–30 nap lehet.")
-    return int(text)
-
-
 def handleInvite(connection, membership):
     printHeader("Meghívókód generálása")
     answer = askText(f"Érvényesség napokban (Enter = {inviteDefaultValidDays}): ", allowEmpty=True)
-    validDays = parseValidDays(answer)
+    validDays = inviteDefaultValidDays
+    if answer != "":
+        if not answer.isdecimal():
+            raise AppError("Az érvényesség 1–30 nap lehet.")
+        validDays = int(answer)
     code, expiresAt = createInvitation(connection, membership, validDays)
     printSuccess(f"Meghívókód: {code} (érvényes: {expiresAt[:16]}-ig)")
 
 
-def describeRequest(row):
-    return f"{row['name']} ({row['email']})"
-
-
 def handleRequests(connection, membership):
     printHeader("Csatlakozási kérelmek")
-    request = chooseFromList(listPendingRequests(connection, membership), describeRequest)
+    pendingRequests = listPendingRequests(connection, membership)
+    request = chooseFromList(pendingRequests, lambda row: f"{row['name']} ({row['email']})")
     if request is None:
         return
     decision = askMenuChoice(["Elfogad", "Elutasít"])
@@ -293,13 +257,10 @@ def handleRequests(connection, membership):
     printMembersTable(connection, membership)
 
 
-def describeMember(row):
-    return f"{row['name']} – {roleLabels[row['role']]}"
-
-
 def handleChangeRole(connection, membership):
     printHeader("Szerepkör módosítása")
-    target = chooseFromList(listMembers(connection, membership), describeMember)
+    members = listMembers(connection, membership)
+    target = chooseFromList(members, lambda row: f"{row['name']} – {roleLabels[row['role']]}")
     if target is None:
         return
     newRole = chooseLabel("Új szerepkör:", roleLabels)
@@ -325,28 +286,15 @@ clubMenuItems = [
 ]
 
 
-def listAvailableItems(membership):
-    availableItems = []
-    for label, permission, handler in clubMenuItems:
-        if hasPermission(membership, permission):
-            availableItems.append((label, handler))
-    return availableItems
-
-
-def runMenuHandler(handler, connection, membership):
-    try:
-        handler(connection, membership)
-    except AppError as error:
-        printError(str(error))
-    waitForEnter()
-
-
 def runClubMenu(connection, user, membership):
     club = getClub(connection, membership.clubId)
     while True:
         # Újraolvassuk a tagságot, mert a szerepkör menet közben változhat (pl. saját lefokozás).
         membership = getMembership(connection, membership.id)
-        availableItems = listAvailableItems(membership)
+        availableItems = []
+        for label, permission, handler in clubMenuItems:
+            if hasPermission(membership, permission):
+                availableItems.append((label, handler))
         if not availableItems:
             return
         printHeader(f"{club.name} ({club.sport}) – {membership.roleLabel}")
@@ -354,4 +302,9 @@ def runClubMenu(connection, user, membership):
         choice = askMenuChoice(labels)
         if choice == 0:
             return
-        runMenuHandler(availableItems[choice - 1][1], connection, membership)
+        selectedHandler = availableItems[choice - 1][1]
+        try:
+            selectedHandler(connection, membership)
+        except AppError as error:
+            printError(str(error))
+        waitForEnter()

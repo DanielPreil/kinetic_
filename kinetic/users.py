@@ -32,13 +32,6 @@ def registerUser(connection, name, email, password, passwordAgain, birthDateText
     return User(id=cursor.lastrowid, name=cleanName, email=cleanEmail, birthDate=birthDate)
 
 
-def passwordMatches(password, storedHash):
-    try:
-        return verifyPassword(password, storedHash)
-    except ValueError:
-        return False
-
-
 def loginUser(connection, email, password):
     query = """
         SELECT id, name, email, birth_date, password_hash
@@ -48,7 +41,7 @@ def loginUser(connection, email, password):
     row = connection.execute(query, (email.strip(),)).fetchone()
     if row is None:
         return None
-    if not passwordMatches(password, row["password_hash"]):
+    if not verifyPassword(password, row["password_hash"]):
         return None
     return User.fromRow(row)
 

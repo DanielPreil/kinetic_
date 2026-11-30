@@ -55,20 +55,16 @@ def parseDateTime(text):
         raise AppError(errorMessage) from None
 
 
-def calculateAge(birthDate, onDate):
-    age = onDate.year - birthDate.year
-    hadBirthdayThisYear = (onDate.month, onDate.day) >= (birthDate.month, birthDate.day)
-    if not hadBirthdayThisYear:
-        age -= 1
-    return age
-
-
 def validateBirthDate(text):
     birthDate = parseDate(text)
     today = date.today()
     if birthDate > today:
         raise AppError("A születési dátum nem lehet a jövőben.")
-    if calculateAge(birthDate, today) < minimumAge:
+    age = today.year - birthDate.year
+    hadBirthdayThisYear = (today.month, today.day) >= (birthDate.month, birthDate.day)
+    if not hadBirthdayThisYear:
+        age -= 1
+    if age < minimumAge:
         raise AppError("A regisztrációhoz legalább 16 évesnek kell lenned.")
     return birthDate
 
@@ -78,3 +74,4 @@ def validateText(text, fieldName):
     if not 2 <= len(cleanText) <= 150:
         raise AppError(f"A(z) {fieldName} 2–150 karakter hosszú legyen.")
     return cleanText
+íí

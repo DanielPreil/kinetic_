@@ -73,36 +73,28 @@ def ensureCanRequestAgain(membership):
         raise AppError("Már van függőben lévő kérelmed ebbe a szakosztályba.")
 
 
-def resetToPending(connection, membershipId):
-    query = """
-        UPDATE memberships
-        SET status = 'pending'
-        WHERE id = ?
-    """
-    with connection:
-        connection.execute(query, (membershipId,))
-
-
-def insertPendingMembership(connection, userId, clubId):
-    query = """
-        INSERT INTO memberships (user_id, club_id, role, status)
-        VALUES (?, ?, 'member', 'pending')
-    """
-    with connection:
-        connection.execute(query, (userId, clubId))
-
-
 def joinWithCode(connection, user, code):
     cleanCode = code.strip().upper()
     invitation = findInvitation(connection, cleanCode)
     ensureNotExpired(invitation)
     clubId = invitation["club_id"]
     membership = existingMembership(connection, user.id, clubId)
-    if membership is None:
-        insertPendingMembership(connection, user.id, clubId)
-    else:
+    insertQuery = """
+        INSERT INTO memberships (user_id, club_id, role, status)
+        VALUES (?, ?, 'member', 'pending')
+    """
+    resetQuery = """
+        UPDATE memberships
+        SET status = 'pending'
+        WHERE id = ?
+    """
+    if membership is not None:
         ensureCanRequestAgain(membership)
-        resetToPending(connection, membership.id)
+    with connection:
+        if membership is None:
+            connection.execute(insertQuery, (user.id, clubId))
+        else:
+            connection.execute(resetQuery, (membership.id,))
     return getClub(connection, clubId).name
 
 

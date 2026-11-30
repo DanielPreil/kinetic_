@@ -4,10 +4,6 @@ from kinetic.models import Training, requirePermission, trainingTypeLabels
 from kinetic.validation import AppError, parseDateTime, validateText
 
 
-def currentTimeText():
-    return datetime.now().isoformat(sep=" ", timespec="seconds")
-
-
 def createTraining(connection, membership, startText, location, trainingType, description):
     requirePermission(membership, "manageTrainings")
     startTime = parseDateTime(startText)
@@ -37,7 +33,8 @@ def listUpcomingTrainings(connection, membership):
         ORDER BY start_time
         LIMIT 10
     """
-    rows = connection.execute(query, (membership.clubId, currentTimeText())).fetchall()
+    nowText = datetime.now().isoformat(sep=" ", timespec="seconds")
+    rows = connection.execute(query, (membership.clubId, nowText)).fetchall()
     return [Training.fromRow(row) for row in rows]
 
 

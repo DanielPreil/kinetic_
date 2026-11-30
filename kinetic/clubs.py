@@ -84,19 +84,16 @@ def listMembers(connection, membership):
     return connection.execute(query, (membership.clubId,)).fetchall()
 
 
-def countActiveLeaders(connection, clubId):
+def removesLastLeader(connection, target, newRole):
+    if target.role != "leader" or newRole == "leader":
+        return False
     query = """
         SELECT COUNT(*)
         FROM memberships
         WHERE club_id = ? AND role = 'leader' AND status = 'active'
     """
-    return connection.execute(query, (clubId,)).fetchone()[0]
-
-
-def removesLastLeader(connection, target, newRole):
-    if target.role != "leader" or newRole == "leader":
-        return False
-    return countActiveLeaders(connection, target.clubId) <= 1
+    leaderCount = connection.execute(query, (target.clubId,)).fetchone()[0]
+    return leaderCount <= 1
 
 
 def changeRole(connection, membership, targetMembershipId, newRole):

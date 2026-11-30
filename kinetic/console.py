@@ -38,15 +38,11 @@ def printWarning(message):
     print(colorText(message, "yellow"))
 
 
-def updateColumnWidths(columnWidths, cells):
-    for columnIndex, cell in enumerate(cells):
-        columnWidths[columnIndex] = max(columnWidths[columnIndex], len(str(cell)))
-
-
 def calculateColumnWidths(headers, rows):
     columnWidths = [len(header) for header in headers]
     for row in rows:
-        updateColumnWidths(columnWidths, row)
+        for columnIndex, cell in enumerate(row):
+            columnWidths[columnIndex] = max(columnWidths[columnIndex], len(str(cell)))
     return columnWidths
 
 
@@ -84,18 +80,11 @@ def askPassword(prompt):
     return getpass.getpass(prompt)
 
 
-def parseWholeNumber(text):
-    try:
-        return int(text)
-    except ValueError:
-        return None
-
-
 def askNumber(prompt, minimum, maximum):
     while True:
-        number = parseWholeNumber(input(prompt).strip())
-        if number is not None and minimum <= number <= maximum:
-            return number
+        answer = input(prompt).strip()
+        if answer.isdecimal() and minimum <= int(answer) <= maximum:
+            return int(answer)
         printError(f"Adj meg egy egész számot {minimum} és {maximum} között.")
 
 
@@ -110,10 +99,7 @@ def chooseFromList(items, describeItem):
     if not items:
         print("(nincs megjeleníthető adat)")
         return None
-    for number, item in enumerate(items, start=1):
-        print(f"{number}) {describeItem(item)}")
-    print("0) Vissza")
-    choice = askNumber("Választás: ", 0, len(items))
+    choice = askMenuChoice([describeItem(item) for item in items])
     if choice == 0:
         return None
     return items[choice - 1]

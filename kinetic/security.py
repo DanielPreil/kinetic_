@@ -14,8 +14,13 @@ def hashPassword(password):
 
 
 def verifyPassword(password, storedHash):
-    iterations, saltHex, expectedDigestHex = storedHash.split("$")
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(saltHex), int(iterations))
+    try:
+        iterations, saltHex, expectedDigestHex = storedHash.split("$")
+        salt = bytes.fromhex(saltHex)
+        iterationCount = int(iterations)
+    except ValueError:
+        return False
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterationCount)
     return hmac.compare_digest(digest.hex(), expectedDigestHex)
 
 

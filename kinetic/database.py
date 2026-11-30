@@ -17,27 +17,18 @@ def openConnection(databasePath):
     return connection
 
 
-def createTables(connection):
-    schemaScript = schemaPath.read_text(encoding="utf-8")
-    connection.executescript(schemaScript)
-    connection.execute("PRAGMA foreign_keys = ON")
-
-
-def tablesExist(connection):
-    query = """
-        SELECT COUNT(*) FROM sqlite_master
-        WHERE type = 'table' AND name = ?
-    """
-    tableCount = connection.execute(query, ("users",)).fetchone()[0]
-    return tableCount > 0
-
-
 def initDatabase(databasePath, reset=False):
     databaseFile = Path(databasePath)
     if reset and databaseFile.exists():
         databaseFile.unlink()
     connection = openConnection(databasePath)
-    if not tablesExist(connection):
-        createTables(connection)
+    query = """
+        SELECT COUNT(*) FROM sqlite_master
+        WHERE type = 'table' AND name = ?
+    """
+    tableCount = connection.execute(query, ("users",)).fetchone()[0]
+    if tableCount == 0:
+        connection.executescript(schemaPath.read_text(encoding="utf-8"))
+        connection.execute("PRAGMA foreign_keys = ON")
         seedDatabase(connection)
     return connection

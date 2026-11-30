@@ -17,19 +17,17 @@ from kinetic.users import getMedicalWarnings, loginUser, registerUser
 from kinetic.validation import AppError
 
 
-def describeMedicalWarning(warning):
-    clubName = warning["club_name"]
-    daysLeft = warning["days_left"]
-    if daysLeft < 0:
-        return f"{clubName}: a sportorvosi engedélyed LEJÁRT {-daysLeft} napja."
-    if daysLeft == 0:
-        return f"{clubName}: a sportorvosi engedélyed ma lejár."
-    return f"{clubName}: a sportorvosi engedélyed {daysLeft} nap múlva lejár."
-
-
 def printMedicalWarnings(connection, user):
     for warning in getMedicalWarnings(connection, user.id):
-        printWarning(describeMedicalWarning(warning))
+        clubName = warning["club_name"]
+        daysLeft = warning["days_left"]
+        if daysLeft < 0:
+            message = f"{clubName}: a sportorvosi engedélyed LEJÁRT {-daysLeft} napja."
+        elif daysLeft == 0:
+            message = f"{clubName}: a sportorvosi engedélyed ma lejár."
+        else:
+            message = f"{clubName}: a sportorvosi engedélyed {daysLeft} nap múlva lejár."
+        printWarning(message)
 
 
 def handleLogin(connection):
@@ -60,19 +58,15 @@ def handleRegistration(connection):
     printSuccess(f"Sikeres regisztráció, {user.name}! Most már bejelentkezhetsz.")
 
 
-def buildClubTableRows(clubRows):
+def handleMyClubs(connection, user):
+    printHeader("Szakosztályaim")
+    clubRows = listUserClubs(connection, user.id)
     tableRows = []
     for number, row in enumerate(clubRows, start=1):
         roleLabel = roleLabels[row["role"]]
         statusLabel = statusLabels[row["status"]]
         tableRows.append([number, row["club_name"], row["sport"], roleLabel, statusLabel])
-    return tableRows
-
-
-def handleMyClubs(connection, user):
-    printHeader("Szakosztályaim")
-    clubRows = listUserClubs(connection, user.id)
-    printTable(["#", "Szakosztály", "Sportág", "Szerepköröm", "Státusz"], buildClubTableRows(clubRows))
+    printTable(["#", "Szakosztály", "Sportág", "Szerepköröm", "Státusz"], tableRows)
     if not clubRows:
         return
     choice = askNumber("Szakosztály sorszáma (0 = vissza): ", 0, len(clubRows))
