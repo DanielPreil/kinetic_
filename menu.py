@@ -11,15 +11,15 @@ def print_trainings(connection, club_id):
     if len(trainings) == 0:
         print("Nincs közelgő edzés.")
         return
-    print(f"{'Időpont':18}{'Helyszín':28}Leírás")
     for start_time, location, description in trainings:
-        print(f"{start_time:18}{location:28}{description}")
+        print(f"{start_time} | {location} | {description}")
 
 
 def print_members(connection, club_id):
-    print(f"{'Név':20}{'E-mail':25}Szerepkör")
-    for membership_id, name, email, role in clubs.list_members(connection, club_id):
-        print(f"{name:20}{email:25}{clubs.role_labels[role]}")
+    members = clubs.list_members(connection, club_id)
+    for membership_id, name, email, role in members:
+        role_label = clubs.role_labels[role]
+        print(f"{name} | {email} | {role_label}")
 
 
 def handle_create_training(connection, club_id, role):
@@ -37,13 +37,15 @@ def handle_create_training(connection, club_id, role):
             break
         print(error)
     description = input("Leírás (Enter = nincs): ").strip()
-    print(clubs.create_training(connection, role, club_id, start_time, location, description))
+    message = clubs.create_training(connection, role, club_id, start_time, location, description)
+    print(message)
     print("A közelgő edzések most:")
     print_trainings(connection, club_id)
 
 
 def handle_invite(connection, club_id, role):
-    print(clubs.create_invitation(connection, role, club_id))
+    message = clubs.create_invitation(connection, role, club_id)
+    print(message)
 
 
 def handle_requests(connection, club_id, role):
@@ -57,18 +59,19 @@ def handle_requests(connection, club_id, role):
     choice = console.ask_menu_choice(options)
     if choice == 0:
         return
-    membership_id = requests[choice - 1][0]
-    print(clubs.accept_request(connection, role, membership_id))
+    membership_id, name, email = requests[choice - 1]
+    message = clubs.accept_request(connection, role, membership_id)
+    print(message)
     print("A frissített taglista:")
     print_members(connection, club_id)
 
 
 def show_club_stats(connection, club_id):
-    print(f"{'Szerepkör':12}Létszám")
-    for member_role, count in clubs.get_role_stats(connection, club_id):
-        print(f"{clubs.role_labels[member_role]:12}{count}")
+    role_stats = clubs.get_role_stats(connection, club_id)
+    for member_role, count in role_stats:
+        role_label = clubs.role_labels[member_role]
+        print(f"{role_label}: {count} fő")
     total, upcoming = clubs.get_training_stats(connection, club_id)
-    print()
     print(f"Edzések összesen: {total}, ebből közelgő: {upcoming}")
 
 
@@ -76,26 +79,30 @@ def handle_change_role(connection, club_id, role):
     members = clubs.list_members(connection, club_id)
     options = []
     for membership_id, name, email, member_role in members:
-        options.append(name + " – " + clubs.role_labels[member_role])
+        role_label = clubs.role_labels[member_role]
+        options.append(name + " – " + role_label)
     choice = console.ask_menu_choice(options)
     if choice == 0:
         return
-    membership_id = members[choice - 1][0]
+    membership_id, name, email, member_role = members[choice - 1]
     print("Új szerepkör:")
     role_choice = console.ask_menu_choice(["Vezető", "Edző", "Sportoló"])
     if role_choice == 0:
         return
     roles = ["leader", "coach", "member"]
     new_role = roles[role_choice - 1]
-    print(clubs.change_role(connection, role, club_id, membership_id, new_role))
+    message = clubs.change_role(connection, role, club_id, membership_id, new_role)
+    print(message)
     print("A frissített taglista:")
     print_members(connection, club_id)
 
 
 def run_club_menu(connection, membership_id):
     while True:
-        club_id, role, club_name, sport = clubs.get_membership(connection, membership_id)
-        console.print_header(f"{club_name} ({sport}) – {clubs.role_labels[role]}")
+        membership = clubs.get_membership(connection, membership_id)
+        club_id, role, club_name, sport = membership
+        role_label = clubs.role_labels[role]
+        console.print_header(f"{club_name} ({sport}) – {role_label}")
         options = ["Közelgő edzések"]
         if role in clubs.staff_roles:
             options.append("Tagok listája")
@@ -130,17 +137,15 @@ def handle_my_clubs(connection, user_id):
     if len(my_clubs) == 0:
         print("Még nem vagy tagja egy szakosztálynak sem.")
         return
-    print(f"   {'Szakosztály':20}{'Sportág':12}{'Szerepköröm':13}{'Státusz':10}Közelgő edzés")
     for i in range(len(my_clubs)):
         membership_id, club_name, sport, role, status, upcoming = my_clubs[i]
         role_label = clubs.role_labels[role]
         status_label = clubs.status_labels[status]
-        print(f"{i + 1}) {club_name:20}{sport:12}{role_label:13}{status_label:10}{upcoming}")
+        print(f"{i + 1}) {club_name} ({sport}) – {role_label}, {status_label}, közelgő edzés: {upcoming}")
     choice = console.ask_number("Szakosztály sorszáma (0 = vissza): ", 0, len(my_clubs))
     if choice == 0:
         return
-    membership_id = my_clubs[choice - 1][0]
-    status = my_clubs[choice - 1][4]
+    membership_id, club_name, sport, role, status, upcoming = my_clubs[choice - 1]
     if status == "pending":
         print("A csatlakozási kérelmed még elbírálásra vár.")
         return
@@ -160,12 +165,14 @@ def handle_create_club(connection, user_id):
         if error == "":
             break
         print(error)
-    print(clubs.create_club(connection, user_id, name, sport))
+    message = clubs.create_club(connection, user_id, name, sport)
+    print(message)
 
 
 def handle_join_with_code(connection, user_id):
     code = input("Meghívókód: ").strip()
-    print(clubs.join_with_code(connection, user_id, code))
+    message = clubs.join_with_code(connection, user_id, code)
+    print(message)
 
 
 def run_main_menu(connection, user_id, user_name):

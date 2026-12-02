@@ -4,8 +4,8 @@ import sqlite3
 
 import security
 
-database_path = "kinetic.db"
-schema_path = "sql/schema.sql"
+database_path = "./kinetic.db"
+schema_path = "./sql/schema.sql"
 
 seed_users = [
     ("Kovács Péter", "peter@kinetic.hu", "1985-04-12"),
@@ -35,21 +35,28 @@ seed_memberships = [
 ]
 
 
-def init_database():
-    is_new = not os.path.exists(database_path)
+def open_database():
+    database_file_existed = os.path.exists(database_path)
     connection = sqlite3.connect(database_path)
     connection.execute("PRAGMA foreign_keys = ON")
-    if is_new:
-        connection.executescript(open(schema_path).read())
-        seed_database(connection)
+    if not database_file_existed:
+        create_tables(connection)
+        insert_test_data(connection)
     return connection
+
+
+def create_tables(connection):
+    schema_file = open(schema_path)
+    schema_sql = schema_file.read()
+    schema_file.close()
+    connection.executescript(schema_sql)
 
 
 def date_from_today(days):
     return str(datetime.date.today() + datetime.timedelta(days))
 
 
-def seed_database(connection):
+def insert_test_data(connection):
     invitations = [
         (1, "KINETIC7", date_from_today(7) + " 23:59"),
         (1, "REGI2025", date_from_today(-1) + " 23:59"),
