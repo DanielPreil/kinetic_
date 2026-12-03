@@ -1,5 +1,3 @@
-import getpass
-
 import clubs
 import console
 import security
@@ -193,7 +191,7 @@ def run_main_menu(connection, user_id, user_name):
 
 def handle_login(connection):
     email = input("E-mail-cím: ").strip()
-    password = getpass.getpass("Jelszó: ")
+    password = input("Jelszó: ")
     user = users.login_user(connection, email, password)
     if user is None:
         print("Hibás e-mail-cím vagy jelszó.")
@@ -219,12 +217,12 @@ def handle_registration(connection):
             break
         print(error)
     while True:
-        password = getpass.getpass("Jelszó: ")
+        password = input("Jelszó: ")
         error = security.check_password(password)
         if error == "":
             break
         print(error)
-    while getpass.getpass("Jelszó újra: ") != password:
+    while input("Jelszó újra: ") != password:
         print("A két jelszó nem egyezik.")
     while True:
         birth_date = input("Születési dátum (ÉÉÉÉ-HH-NN): ").strip()

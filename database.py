@@ -4,8 +4,9 @@ import sqlite3
 
 import security
 
-database_path = "./kinetic.db"
-schema_path = "./sql/schema.sql"
+project_folder = os.path.dirname(os.path.abspath(__file__))
+database_path = os.path.join(project_folder, "kinetic.db")
+schema_path = os.path.join(project_folder, "sql", "schema.sql")
 
 seed_users = [
     ("Kovács Péter", "peter@kinetic.hu", "1985-04-12"),
@@ -46,7 +47,7 @@ def open_database():
 
 
 def create_tables(connection):
-    schema_file = open(schema_path)
+    schema_file = open(schema_path, encoding="utf-8")
     schema_sql = schema_file.read()
     schema_file.close()
     connection.executescript(schema_sql)
